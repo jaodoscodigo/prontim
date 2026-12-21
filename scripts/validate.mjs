@@ -32,19 +32,20 @@ meds.forEach((m, i) => {
     add('REVISAR', 'meds', tag, `dose "0 mg": possível vírgula decimal perdida (ex.: 0,5 mg)`);
   if (/^\s*5 mg\b/.test(m.presentation || '') && /\b0 mg\b/.test(m.name || ''))
     add('REVISAR', 'meds', tag, 'par "0 mg"/"5 mg": provável 0,5 mg');
-  const pres = (m.presentation || '').toLowerCase(), r = m.route;
+  const pres = (m.presentation || '').toLowerCase(), r = m.route === 'Tópico' ? 'TOP' : m.route;
   const mism = [
-    [/colírio|oftálm/, 'OFT'], [/otológ|ótico|otologic/, 'OTO'], [/retal|supositório|enema/, 'VR'],
+    [/colírio|oftálm/, 'OFT'], [/otológ|ótico|otologic/, 'OTO'], [/retal|supositório|enema/, 'VR', ['VR', 'TOP']],
     [/anal\b|pomada|creme/, 'TOP'], [/ampola|frasco-ampola|\bfa\b/, null],
   ];
-  for (const [re, want] of mism) {
-    if (want && re.test(pres) && r && ROUTES.has(r) && r !== want && !(want === 'TOP' && ['OFT','IVAG','OTO','TOP'].includes(r)))
+  for (const [re, want, alt = []] of mism) {
+    if (want && re.test(pres) && r && ROUTES.has(r) && r !== want && !alt.includes(r) && !pres.includes(' ou ') && !pres.includes(' / ') && !(want === 'TOP' && ['OFT','IVAG','OTO','TOP'].includes(r)))
       add('REVISAR', 'meds', tag, `apresentação "${m.presentation}" não combina com via ${r} (esperado ${want})`);
   }
   if (m.name === 'Heparina não fracionada' || /heparina n[ãa]o fracionada|\bHNF\b/i.test(m.name || ''))
     if (r === 'VO') add('REVISAR', 'meds', tag, 'HNF com via VO');
-  if (!byName.has(m.name)) byName.set(m.name, []);
-  byName.get(m.name).push(m);
+  const key = `${m.name}|${m.route}`;
+  if (!byName.has(key)) byName.set(key, []);
+  byName.get(key).push(m);
 });
 for (const [name, arr] of byName) {
   if (arr.length < 2) continue;
