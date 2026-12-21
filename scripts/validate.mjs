@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const load = (f) => JSON.parse(readFileSync(new URL(`../data/${f}`, import.meta.url), 'utf8'));
 const patho = load('pathologies.json'), meds = load('meds.json'), peds = load('peds.json');
 
-const ROUTES = new Set(['VO','EV','IM','SC','TOP','OFT','IN','IVAG','INAL','OTO','NEB','SL','VR','EV/BIC','BIC EV','VO/SNG','VO/SNE']);
+const ROUTES = new Set(['VO','EV','IM','SC','TOP','Tópico','OFT','IN','IVAG','INAL','OTO','NEB','SL','VR','EV/BIC','BIC EV','VO/SNG','VO/SNE']);
 const findings = []; let structural = 0;
 const add = (sev, file, item, msg) => { findings.push({ sev, file, item, msg }); if (sev === 'ERRO') structural++; };
 
