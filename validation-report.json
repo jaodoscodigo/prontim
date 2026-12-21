@@ -434,13 +434,7 @@
   {
     "sev": "REVISAR",
     "file": "meds",
-    "item": "Dipirona — Ampola 1 g/2 mL",
-    "msg": "2 entradas com posologias divergentes na mesma categoria"
-  },
-  {
-    "sev": "REVISAR",
-    "file": "meds",
-    "item": "Dipirona — Ampola 500 mg/mL",
+    "item": "Dipirona — Ampola 500 mg/mL (1 g/2 mL)",
     "msg": "2 entradas com posologias divergentes na mesma categoria"
   },
   {
