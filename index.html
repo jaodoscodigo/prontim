@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prontim — Evolução & Prescrição Rápida</title>
+  <meta name="description" content="Prontim: apoio à evolução clínica e prescrição rápida para plantão. Ferramenta de apoio; não substitui o julgamento clínico." />
+  <meta name="theme-color" content="#0d9488" />
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/bold/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/fill/style.css" />
+  <link rel="stylesheet" href="assets/css/styles.css" />
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col font-sans antialiased transition-colors duration-200">
+
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  <input type="file" id="jsonImportInput" accept=".json,application/json" onchange="importCustomDatabaseJson(event)" class="hidden" />
+
+  <!-- Modal de Confirmação para Novo Atendimento -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl transform transition-all">
+      <div class="flex items-center gap-3 text-amber-600 dark:text-amber-400 mb-3">
+        <div class="p-2.5 bg-amber-100 dark:bg-amber-950/60 rounded-xl">
+          <i class="ph-bold ph-warning-circle text-2xl"></i>
+        </div>
+        <h3 id="confirmModalTitle" class="text-lg font-bold text-slate-900 dark:text-white">Iniciar Novo Atendimento?</h3>
+      </div>
+      <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-6">
+        Todos os campos da evolução clínica e os itens da prescrição atual serão apagados para o próximo paciente. Certifique-se de já ter copiado o texto para o prontuário eletrônico.
+      </p>
+      <div class="flex items-center justify-end gap-3">
+        <button type="button" onclick="closeConfirmModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+          Cancelar
+        </button>
+        <button type="button" onclick="executeClearAll()" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-teal-600 hover:bg-teal-700 text-white shadow-sm transition flex items-center gap-2 cursor-pointer">
+          <i class="ph-bold ph-eraser"></i>
+          Limpar e Iniciar Novo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Calculadoras Médicas -->
+  <div id="calcModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto" role="dialog" aria-modal="true">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-3xl w-full p-6 shadow-2xl my-auto">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
+        <div class="flex items-center gap-2.5">
+          <div class="p-2 bg-teal-100 dark:bg-teal-950 text-teal-700 dark:text-teal-300 rounded-xl">
+            <i class="ph-bold ph-calculator text-xl"></i>
+          </div>
+          <div>
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white">Calculadoras Avançadas de Plantão</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Padronizações de BIC, SRI, Pediatria, Gotejamento e ClCr</p>
+          </div>
+        </div>
+        <button type="button" onclick="toggleCalcModal(false)" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer" aria-label="Fechar calculadoras">
+          <i class="ph-bold ph-x text-lg"></i>
+        </button>
+      </div>
+
+      <div class="flex flex-wrap gap-1.5 mt-4 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl">
+        <button type="button" onclick="switchCalcTab('dva')" id="tab-calc-dva" class="flex-1 py-2 px-2.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-sm transition cursor-pointer">DVA & Sedação (BIC)</button>
+        <button type="button" onclick="switchCalcTab('sri')" id="tab-calc-sri" class="flex-1 py-2 px-2.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer">SRI & VM</button>
+        <button type="button" onclick="switchCalcTab('peds')" id="tab-calc-peds" class="flex-1 py-2 px-2.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer">Pediatria</button>
+        <button type="button" onclick="switchCalcTab('drip')" id="tab-calc-drip" class="flex-1 py-2 px-2.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer">Gotejamento</button>
+        <button type="button" onclick="switchCalcTab('crcl')" id="tab-calc-crcl" class="flex-1 py-2 px-2.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer">ClCr & Ajuste ATB</button>
+      </div>
+
+      <!-- Aba DVA & Sedação (BIC) -->
+      <div id="panel-calc-dva" class="mt-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="dvaDrug" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Fármaco & Solução Padrão</label>
+            <select id="dvaDrug" onchange="calcDva()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium focus:ring-2 focus:ring-teal-500 outline-none">
+              <option value="nora64">Noradrenalina (4 amp/16mg + 234mL SG5% = 64 mcg/mL)</option>
+              <option value="nora80">Noradrenalina Concentrada (5 amp/20mg + 230mL = 80 mcg/mL)</option>
+              <option value="vaso">Vasopressina (1 amp/20UI + 99mL SF0,9% = 0,2 UI/mL)</option>
+              <option value="dobuta">Dobutamina (2 amp/500mg + 210mL SG5% = 2.000 mcg/mL)</option>
+              <option value="ntg">Nitroglicerina / Tridil (50mg/10mL + 240mL SG5% = 200 mcg/mL)</option>
+              <option value="nps">Nitroprussiato / Nipride (50mg + 250mL SG5% = 200 mcg/mL)</option>
+              <option value="fenta">Fentanil Puro (50mL = 2.500mcg -> 50 mcg/mL)</option>
+              <option value="mida">Midazolam (30mL/150mg + 120mL SF0,9% = 1 mg/mL)</option>
+            </select>
+          </div>
+          <div>
+            <label for="dvaWeight" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Peso do Paciente (kg)</label>
+            <input type="number" id="dvaWeight" value="70" min="1" oninput="calcDva()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+          </div>
+          <div>
+            <label for="dvaMlH" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Vazão Atual BIC (mL/h)</label>
+            <input type="number" id="dvaMlH" value="10" step="0.5" min="0" oninput="calcDva()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+          </div>
+        </div>
+
+        <div class="p-4 rounded-xl bg-rose-50/80 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <span class="text-xs font-semibold text-rose-700 dark:text-rose-300 block" id="dvaRefRange">Faixa usual: 0,05 a 2,0 mcg/kg/min</span>
+            <span id="resDvaDose" class="text-2xl font-bold text-rose-950 dark:text-rose-100 mt-0.5 block">0,15 mcg/kg/min</span>
+            <span id="resDvaPrep" class="text-xs text-slate-600 dark:text-slate-300 mt-1 block">Solução: Noradrenalina 4 ampolas (16 mg) + 234 mL SG 5% [64 mcg/mL]</span>
+          </div>
+          <button type="button" onclick="insertDvaToRx()" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition flex items-center gap-1.5 shrink-0 cursor-pointer">
+            <i class="ph-bold ph-plus-circle"></i> Inserir BIC na Prescrição
+          </button>
+        </div>
+      </div>
+
+      <!-- Aba SRI & VM -->
+      <div id="panel-calc-sri" class="mt-5 space-y-4 hidden">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="sriWeight" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Peso Estimado (kg)</label>
+            <input type="number" id="sriWeight" value="70" min="1" oninput="calcSri()" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+          </div>
+          <div>
+            <label for="sriHeight" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Altura (cm) — p/ VM Protetora</label>
+            <input type="number" id="sriHeight" value="170" min="50" oninput="calcSri()" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+          </div>
+          <div>
+            <label for="sriSex" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Sexo (Peso Predito)</label>
+            <select id="sriSex" onchange="calcSri()" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+              <option value="M">Masculino</option>
+              <option value="F">Feminino</option>
+            </select>
+          </div>
+        </div>
+        <div id="sriDrugsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs"></div>
+        <div class="p-3.5 rounded-xl bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <span class="text-xs font-bold text-sky-800 dark:text-sky-200 block">Parâmetros Iniciais Ventilação Mecânica Protetora</span>
+            <span id="resVmParams" class="text-xs font-mono text-sky-950 dark:text-sky-100 mt-0.5 block"></span>
+          </div>
+          <button type="button" onclick="insertSriToRx()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white shadow-sm transition flex items-center gap-1.5 shrink-0 cursor-pointer">
+            <i class="ph-bold ph-plus-circle"></i> Inserir Kit SRI + VM
+          </button>
+        </div>
+      </div>
+
+      <!-- Aba Pediatria -->
+      <div id="panel-calc-peds" class="mt-5 space-y-4 hidden">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="pedsHydraWeight" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Peso da Criança (kg)</label>
+            <input type="number" id="pedsHydraWeight" value="15" step="0.1" min="0.5" oninput="calcPeds()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+          </div>
+          <div>
+            <label for="pedsHydraPct" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Percentual / Cenário</label>
+            <select id="pedsHydraPct" onchange="calcPeds()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium focus:ring-2 focus:ring-teal-500 outline-none">
+              <option value="1.0" selected>100% Manutenção (Holliday-Segar)</option>
+              <option value="0.8">80% Restrição Hídrica</option>
+              <option value="1.2">120% Manutenção</option>
+            </select>
+          </div>
+          <div>
+            <label for="pedsKclConc" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Apresentação do KCl</label>
+            <select id="pedsKclConc" onchange="calcPeds()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium focus:ring-2 focus:ring-teal-500 outline-none">
+              <option value="2.56" selected>KCl 19,1% (2,56 mEq/mL)</option>
+              <option value="1.34">KCl 10% (1,34 mEq/mL)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-xl bg-teal-50/90 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="space-y-1">
+            <span class="text-xs font-semibold text-teal-700 dark:text-teal-300 block">Hidratação Basal em 24h (SG 5%)</span>
+            <span id="resPedsVol24" class="text-2xl font-bold text-teal-950 dark:text-teal-100 block">1.250 mL/24h</span>
+            <span id="resPedsRate" class="text-xs font-mono text-teal-800 dark:text-teal-200 block">52,1 mL/h (52 mcgts/min)</span>
+            <p id="resPedsHydraRxText" class="text-xs font-mono text-slate-700 dark:text-slate-200 pt-1"></p>
+            <p id="resPedsBolusInfo" class="text-[11px] text-rose-700 dark:text-rose-300 font-medium"></p>
+          </div>
+          <button type="button" onclick="insertPedsHydraToRx()" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white shadow-sm transition flex items-center gap-1.5 shrink-0 cursor-pointer">
+            <i class="ph-bold ph-plus-circle"></i> Inserir na Prescrição
+          </button>
+        </div>
+      </div>
+
+      <!-- Aba Gotejamento -->
+      <div id="panel-calc-drip" class="mt-5 space-y-4 hidden">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="dripVolume" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Volume Total (mL)</label>
+            <input type="number" id="dripVolume" value="500" min="1" oninput="calcDrip()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+          </div>
+          <div>
+            <label for="dripHours" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Tempo de Infusão (Horas)</label>
+            <input type="number" id="dripHours" value="6" step="0.5" min="0.5" oninput="calcDrip()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+          </div>
+        </div>
+        <div class="p-4 rounded-xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800/60 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <span class="text-xs font-medium text-teal-700 dark:text-teal-300 block">Macrogotas (Equipo comum)</span>
+            <span id="resMacro" class="text-2xl font-bold text-teal-900 dark:text-teal-100">28 gts/min</span>
+          </div>
+          <div>
+            <span class="text-xs font-medium text-teal-700 dark:text-teal-300 block">Microgotas</span>
+            <span id="resMicro" class="text-2xl font-bold text-teal-900 dark:text-teal-100">83 mcgts/min</span>
+          </div>
+          <div>
+            <span class="text-xs font-medium text-teal-700 dark:text-teal-300 block">Bomba de Infusão (BIC)</span>
+            <span id="resBic" class="text-2xl font-bold text-teal-900 dark:text-teal-100">83,3 mL/h</span>
+          </div>
+          <button type="button" onclick="insertDripToRx()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+            <i class="ph-bold ph-plus-circle"></i> Inserir na Prescrição
+          </button>
+        </div>
+      </div>
+
+      <!-- Aba Clearance de Creatinina -->
+      <div id="panel-calc-crcl" class="mt-5 space-y-4 hidden">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="crAge" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Idade (anos)</label>
+            <input type="number" id="crAge" value="65" min="1" oninput="calcCrCl()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+          </div>
+          <div>
+            <label for="crWeight" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Peso (kg)</label>
+            <input type="number" id="crWeight" value="70" min="1" oninput="calcCrCl()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+          </div>
+          <div>
+            <label for="crSerum" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Creatinina Sérica (mg/dL)</label>
+            <input type="number" id="crSerum" value="1.2" step="0.1" min="0.1" oninput="calcCrCl()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+          </div>
+          <div>
+            <label for="crSex" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Sexo Biológico</label>
+            <select id="crSex" onchange="calcCrCl()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+              <option value="M">Masculino</option>
+              <option value="F">Feminino (× 0,85)</option>
+            </select>
+          </div>
+        </div>
+        <div class="p-4 rounded-xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800/60 space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <span class="text-xs font-medium text-teal-700 dark:text-teal-300 block">Clearance Estimado (Cockcroft-Gault)</span>
+              <span id="resCrCl" class="text-2xl font-bold text-teal-900 dark:text-teal-100">60,8 mL/min</span>
+            </div>
+            <span id="resCrStage" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
+              TFG Levemente Reduzida (60-89)
+            </span>
+          </div>
+          <div id="resCrAtbGuide" class="text-xs text-slate-700 dark:text-slate-300 pt-2 border-t border-teal-200/70 dark:border-teal-800/60 font-mono"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Fichas de Ocorrência SAMU-CE -->
+  <div id="samuModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto" role="dialog" aria-modal="true">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-4xl w-full p-6 shadow-2xl my-auto">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
+        <div class="flex items-center gap-2.5">
+          <div class="p-2 bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 rounded-xl">
+            <i class="ph-bold ph-siren text-xl"></i>
+          </div>
+          <div>
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white">Fichas de Ocorrência — SAMU-CE</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Escolha o modelo; os dados do paciente são preenchidos automaticamente</p>
+          </div>
+        </div>
+        <button type="button" onclick="toggleSamuModal(false)" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer" aria-label="Fechar SAMU-CE">
+          <i class="ph-bold ph-x text-lg"></i>
+        </button>
+      </div>
+
+      <div class="flex flex-wrap gap-2 mt-4 p-1.5 bg-slate-100 dark:bg-slate-800/80 rounded-xl">
+        <button type="button" onclick="switchSamuTab('cardio')" id="tab-samu-cardio" class="flex-1 py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold bg-rose-600 text-white shadow-sm transition cursor-pointer">
+          🚨 SAMU-CE Cardiologia
+        </button>
+        <button type="button" onclick="switchSamuTab('avci')" id="tab-samu-avci" class="flex-1 py-2.5 px-3 rounded-lg text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700/60 transition cursor-pointer">
+          🧠🚨 SAMU-CE AVCI (Vaga Zero)
+        </button>
+      </div>
+
+      <div class="mt-4 space-y-3 max-h-[48vh] overflow-y-auto pr-1">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Nome do Paciente</label>
+            <input type="text" id="samuNome" oninput="updateSamuPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:ring-2 focus:ring-amber-500">
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Idade</label>
+            <input type="text" id="samuIdade" oninput="updateSamuPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:ring-2 focus:ring-amber-500">
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Data de Nascimento</label>
+            <input type="text" id="samuDn" placeholder="DD/MM/AAAA" oninput="updateSamuPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:ring-2 focus:ring-amber-500">
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Nome da Mãe</label>
+            <input type="text" id="samuMae" oninput="updateSamuPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:ring-2 focus:ring-amber-500">
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Unidade de Origem</label>
+            <input type="text" id="samuUnidade" placeholder="Ex: Hospital / UPA" oninput="updateSamuPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:ring-2 focus:ring-amber-500">
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Profissional Avaliador</label>
+            <input type="text" id="samuProf" placeholder="Dr(a). Nome / CRM" oninput="updateSamuPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:ring-2 focus:ring-amber-500">
+          </div>
+        </div>
+
+        <div id="samuCardioFastmedicWrap" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">FASTMEDIC</label>
+            <input type="text" id="samuFastmedic" oninput="updateSamuPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:ring-2 focus:ring-amber-500">
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Hora Início Sintomas</label>
+            <input type="text" id="samuCardioHora" placeholder="Ex: 14:30" oninput="updateSamuPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:ring-2 focus:ring-amber-500">
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Tempo Estimado até Sobral / Hosp. do Coração</label>
+            <input type="text" id="samuCardioTempo" placeholder="Ex: 1h30min" oninput="updateSamuPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:ring-2 focus:ring-amber-500">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">HDA</label>
+            <textarea id="samuHda" rows="2" oninput="updateSamuPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:ring-2 focus:ring-amber-500"></textarea>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Quadro Atual</label>
+            <textarea id="samuQuadroAtual" rows="2" placeholder="Persistência da dor, resposta à conduta inicial, necessidade de O2" oninput="updateSamuPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:ring-2 focus:ring-amber-500"></textarea>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">HPP / Comorbidades</label>
+            <input type="text" id="samuHpp" oninput="updateSamuPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:ring-2 focus:ring-amber-500">
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Medicações — Uso Domiciliar</label>
+            <input type="text" id="samuMedDom" oninput="updateSamuPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:ring-2 focus:ring-amber-500">
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Medicações — Feitas na Unidade</label>
+            <input type="text" id="samuMedUnid" oninput="updateSamuPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:ring-2 focus:ring-amber-500">
+          </div>
+        </div>
+
+        <div id="samuCardioExamesWrap">
+          <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Exames Relevantes (ECG 12 derivações nos últimos 30 min, Troponina, Lab)</label>
+          <input type="text" id="samuExames" oninput="updateSamuPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:ring-2 focus:ring-amber-500">
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-7 gap-2">
+          <input type="text" id="samuFc" placeholder="FC (bpm)" oninput="updateSamuPreview()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none">
+          <input type="text" id="samuFr" placeholder="FR (irpm)" oninput="updateSamuPreview()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none">
+          <input type="text" id="samuSat" placeholder="Sat (%)" oninput="updateSamuPreview()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none">
+          <input type="text" id="samuPa" placeholder="PA (mmHg)" oninput="updateSamuPreview()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none">
+          <input type="text" id="samuDx" placeholder="DX (mg/dL)" oninput="updateSamuPreview()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none">
+          <input type="text" id="samuTax" placeholder="Tax (°C)" oninput="updateSamuPreview()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none">
+          <input type="text" id="samuGcs" placeholder="GCS/Glasgow" oninput="updateSamuPreview()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none">
+        </div>
+
+        <div id="samuAvciPanel" class="hidden space-y-3 p-3.5 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-sky-900 dark:text-sky-200 mb-1">Hora do Ictus</label>
+              <input type="text" id="samuAvciIctus" placeholder="Ex: 15:00" oninput="updateSamuPreview()" class="w-full px-3 py-2 rounded-xl border border-sky-200 dark:border-sky-700 bg-white dark:bg-slate-900 text-xs outline-none">
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-sky-900 dark:text-sky-200 mb-1">Escala LAPSS</label>
+              <select id="samuAvciLapss" onchange="updateSamuPreview()" class="w-full px-3 py-2 rounded-xl border border-sky-200 dark:border-sky-700 bg-white dark:bg-slate-900 text-xs outline-none">
+                <option value="">Não informado</option>
+                <option value="POSITIVA">POSITIVA</option>
+                <option value="NEGATIVA">NEGATIVA</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-sky-900 dark:text-sky-200 mb-1">Tempo Estimado até Unidade AVC</label>
+              <input type="text" id="samuAvciTempo" placeholder="Ex: 1h30min" oninput="updateSamuPreview()" class="w-full px-3 py-2 rounded-xl border border-sky-200 dark:border-sky-700 bg-white dark:bg-slate-900 text-xs outline-none">
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <label class="flex items-center justify-between gap-2 bg-white dark:bg-slate-900 px-3 py-2 rounded-lg border border-sky-200 dark:border-sky-800">
+              <span>Hemorragia ou edema &gt; 1/3 ACM na TC?</span>
+              <select id="samuExcl1" onchange="updateSamuPreview()" class="text-xs font-bold bg-transparent outline-none"><option value="">-</option><option value="N">N</option><option value="S">S</option></select>
+            </label>
+            <label class="flex items-center justify-between gap-2 bg-white dark:bg-slate-900 px-3 py-2 rounded-lg border border-sky-200 dark:border-sky-800">
+              <span>AVCI mod/grave &lt; 3 meses ou AVCH prévio?</span>
+              <select id="samuExcl2" onchange="updateSamuPreview()" class="text-xs font-bold bg-transparent outline-none"><option value="">-</option><option value="N">N</option><option value="S">S</option></select>
+            </label>
+            <label class="flex items-center justify-between gap-2 bg-white dark:bg-slate-900 px-3 py-2 rounded-lg border border-sky-200 dark:border-sky-800">
+              <span>Plaquetas &lt; 100k / INR &gt; 1,5 / Heparina &lt; 48h?</span>
+              <select id="samuExcl3" onchange="updateSamuPreview()" class="text-xs font-bold bg-transparent outline-none"><option value="">-</option><option value="N">N</option><option value="S">S</option></select>
+            </label>
+            <label class="flex items-center justify-between gap-2 bg-white dark:bg-slate-900 px-3 py-2 rounded-lg border border-sky-200 dark:border-sky-800">
+              <span>Sangramento TGI &lt; 1 mês / Cir. grande &lt; 3 sem?</span>
+              <select id="samuExcl4" onchange="updateSamuPreview()" class="text-xs font-bold bg-transparent outline-none"><option value="">-</option><option value="N">N</option><option value="S">S</option></select>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Pré-visualização da Ficha (Pronta para copiar)</span>
+          <button type="button" onclick="populateSamuFromPatient()" class="text-xs font-semibold text-amber-700 dark:text-amber-400 hover:underline cursor-pointer flex items-center gap-1">
+            <i class="ph-bold ph-arrows-clockwise"></i> Puxar dados atuais do paciente
+          </button>
+        </div>
+        <pre id="samuPreviewBox" class="w-full max-h-[220px] overflow-y-auto p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-mono whitespace-pre-wrap text-slate-800 dark:text-slate-200 select-all"></pre>
+        <div class="mt-3 flex flex-wrap gap-2 justify-end">
+          <button type="button" onclick="toggleSamuModal(false)" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+            Fechar
+          </button>
+          <button type="button" onclick="copyTextFromElement('samuPreviewBox', 'Ficha SAMU-CE copiada com sucesso!')" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-md transition flex items-center gap-2 cursor-pointer">
+            <i class="ph-bold ph-copy text-base"></i> Copiar Ficha Completa
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cabeçalho Superior -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-3">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-600 to-teal-800 flex items-center justify-center text-white shadow-md shadow-teal-600/20">
+          <i class="ph-bold ph-stethoscope text-xl"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg font-bold tracking-tight text-slate-900 dark:text-white leading-none">Prontim</h1>
+            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300 border border-teal-200 dark:border-teal-800">PS, UTI & APS</span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 hidden sm:block">Evolução clínica estruturada e prescrição rápida para PEP</p>
+        </div>
+      </div>
+
+      <div class="flex lg:hidden w-full sm:w-auto order-3 sm:order-2 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+        <button type="button" onclick="setMobileView('evolucao')" id="mob-btn-evolucao" class="flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-sm transition cursor-pointer">
+          1. Evolução
+        </button>
+        <button type="button" onclick="setMobileView('prescricao')" id="mob-btn-prescricao" class="flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 transition cursor-pointer">
+          2. Prescrição (<span id="mobRxCount">0</span>)
+        </button>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 order-2 sm:order-3">
+        <button type="button" onclick="openSamuModal()" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 transition flex items-center gap-1.5 cursor-pointer" title="Gerar ficha de ocorrência SAMU-CE (Cardiologia ou AVCI)">
+          <i class="ph-bold ph-siren text-amber-600 dark:text-amber-400 text-base"></i>
+          <span class="hidden md:inline">SAMU-CE</span>
+        </button>
+
+        <button type="button" onclick="toggleCalcModal(true)" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition flex items-center gap-1.5 cursor-pointer" title="Calculadoras Médicas">
+          <i class="ph-bold ph-calculator text-teal-600 dark:text-teal-400 text-base"></i>
+          <span class="hidden md:inline">Calculadoras</span>
+        </button>
+
+        <button type="button" onclick="openConfirmModal()" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 transition flex items-center gap-1.5 cursor-pointer" title="Limpar todos os campos para novo paciente">
+          <i class="ph-bold ph-user-plus text-base"></i>
+          <span>Novo Atendimento</span>
+        </button>
+
+        <button type="button" onclick="toggleDarkMode()" id="themeToggleBtn" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition cursor-pointer" title="Alternar Tema Claro/Escuro">
+          <i id="themeIcon" class="ph-bold ph-moon text-lg"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Área Principal de Trabalho -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+    <!-- COLUNA 1: EVOLUÇÃO / PRONTUÁRIO -->
+    <section id="col-evolucao" class="lg:col-span-6 space-y-5">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+        <div class="px-5 py-4 bg-gradient-to-r from-teal-700 to-teal-800 text-white flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center font-bold text-sm">1</span>
+            <div>
+              <h2 class="font-bold text-base leading-tight">Evolução Clínica / Atendimento PS</h2>
+              <p class="text-xs text-teal-100/80">Selecione um modelo sindrômico ou preencha os blocos</p>
+            </div>
+          </div>
+          <span class="text-xs font-mono bg-white/10 px-2.5 py-1 rounded-lg hidden sm:inline-block" id="liveClock">--:--</span>
+        </div>
+
+        <div class="p-5 space-y-5">
+          <div class="relative" id="pathologySearchWrapper">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <label for="pathologySearchInput" class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                <i class="ph-bold ph-magnifying-glass text-teal-600 dark:text-teal-400"></i> Selecionar Patologia ou Sintoma Cardinal
+              </label>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span id="activeSeverityBadge" class="hidden text-[11px] font-bold px-2.5 py-0.5 rounded-full border items-center gap-1"></span>
+                <span id="activePathologyBadge" class="hidden text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800 items-center gap-1.5">
+                  <span id="activePathologyBadgeText"></span>
+                  <button type="button" onclick="clearSelectedPathology()" class="hover:text-rose-600 dark:hover:text-rose-400 ml-1 cursor-pointer" title="Desmarcar patologia">
+                    <i class="ph-bold ph-x"></i>
+                  </button>
+                </span>
+              </div>
+            </div>
+
+            <div class="relative">
+              <i class="ph-bold ph-stethoscope absolute left-3.5 top-1/2 -translate-y-1/2 text-teal-600 dark:text-teal-400 text-base pointer-events-none"></i>
+              <input
+                type="text"
+                id="pathologySearchInput"
+                autocomplete="off"
+                onfocus="openPathologyDropdown()"
+                onclick="openPathologyDropdown()"
+                oninput="filterPathologyDropdown()"
+                placeholder="Clique para ver por sintoma cardinal ou digite (ex: bradiarritmia, tireotoxica, mixedematoso, tvp, hda, encefalopatia)..."
+                class="w-full pl-10 pr-20 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition shadow-2xs"
+              />
+              <div class="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                <button type="button" id="clearPathologySearchBtn" onclick="clearPathologyInputOnly()" class="hidden p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition cursor-pointer" title="Limpar busca">
+                  <i class="ph-bold ph-x text-xs"></i>
+                </button>
+                <button type="button" onclick="togglePathologyDropdown()" class="p-1 rounded-lg text-slate-400 hover:text-teal-600 dark:hover:text-teal-400 transition cursor-pointer" title="Abrir/Fechar lista">
+                  <i id="pathologyChevronIcon" class="ph-bold ph-caret-down text-sm transition-transform"></i>
+                </button>
+              </div>
+            </div>
+
+            <div id="pathologyDropdown" class="hidden absolute left-0 right-0 mt-1.5 z-40 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl max-h-[380px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800"></div>
+
+            <div id="clinicalPearlBox" class="hidden mt-3 p-3.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200/90 dark:border-amber-800/60 space-y-2.5">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div class="flex items-center gap-1.5 text-xs font-bold text-amber-900 dark:text-amber-200">
+                  <i class="ph-fill ph-lightbulb text-amber-500 text-base shrink-0"></i>
+                  <span id="pearlTitle">Protocolo & Bizus</span>
+                </div>
+                <span id="pearlSourceBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-200/70 dark:bg-amber-900 text-amber-900 dark:text-amber-200 shrink-0">Referência Clínica</span>
+              </div>
+
+              <div id="pathologyVariantsBar" class="hidden flex-wrap items-center gap-1.5 pt-0.5">
+                <span class="text-[11px] font-semibold text-amber-800 dark:text-amber-300 mr-1">Gravidade / Cenário:</span>
+                <div id="pathologyVariantsButtons" class="flex flex-wrap gap-1.5"></div>
+              </div>
+
+              <p id="pearlText" class="text-xs text-amber-950/90 dark:text-amber-100/90 leading-relaxed whitespace-pre-line"></p>
+
+              <div id="pearlAltaActionBar" class="hidden pt-2 border-t border-amber-200/70 dark:border-amber-800/60 flex-wrap items-center justify-between gap-2">
+                <span class="text-[11px] font-medium text-amber-800 dark:text-amber-300">Este protocolo possui Receituário de Alta pronto:</span>
+                <button type="button" onclick="loadTemplateDischargeRx()" class="px-3 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shadow-2xs transition flex items-center gap-1.5 cursor-pointer">
+                  <i class="ph-bold ph-house-line"></i> Carregar Receita de Alta
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <hr class="border-slate-100 dark:border-slate-800">
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div class="sm:col-span-4">
+              <label for="evId" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Iniciais / Identificação (Opcional)</label>
+              <input type="text" id="evId" oninput="onFormChange()" placeholder="Ex: J.S.S. (Leito 04)" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition">
+            </div>
+            <div class="sm:col-span-3">
+              <label for="evAge" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Idade</label>
+              <input type="text" id="evAge" oninput="onFormChange()" placeholder="Ex: 42 anos" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition">
+            </div>
+            <div class="sm:col-span-2">
+              <label for="evWeight" class="block text-xs font-semibold text-teal-700 dark:text-teal-300 mb-1">Peso (kg)</label>
+              <input type="number" id="evWeight" step="0.1" min="0" oninput="onWeightInputChange(this.value)" placeholder="Ex: 15.5" class="w-full px-3 py-2 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/40 dark:bg-teal-950/30 text-sm font-semibold text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition">
+            </div>
+            <div class="sm:col-span-3">
+              <label for="evSex" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Sexo / Classificação</label>
+              <select id="evSex" onchange="onFormChange()" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm focus:ring-2 focus:ring-teal-500 outline-none transition">
+                <option value="">Não especificado</option>
+                <option value="Masculino">Masculino</option>
+                <option value="Feminino">Feminino</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label for="evHda" class="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">Queixa Principal & HDA</label>
+            <textarea id="evHda" rows="3" oninput="onFormChange()" placeholder="Descreva início, duração, características da dor/sintoma, fatores de melhora/piora..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm focus:ring-2 focus:ring-teal-500 outline-none transition"></textarea>
+          </div>
+
+          <div>
+            <label for="evAnt" class="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">Comorbidades / Alergias / MUC</label>
+            <input type="text" id="evAnt" oninput="onFormChange()" placeholder="Ex: HAS, DM2 em uso de Losartana 50mg e Metformina 850mg. Nega alergias." class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm focus:ring-2 focus:ring-teal-500 outline-none transition">
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">Sinais Vitais (Opcional)</label>
+            <div class="grid grid-cols-2 sm:grid-cols-6 gap-2">
+              <input type="text" id="svPa" oninput="onFormChange()" placeholder="PA (mmHg)" class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-xs focus:ring-2 focus:ring-teal-500 outline-none">
+              <input type="text" id="svFc" oninput="onFormChange()" placeholder="FC (bpm)" class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-xs focus:ring-2 focus:ring-teal-500 outline-none">
+              <input type="text" id="svFr" oninput="onFormChange()" placeholder="FR (irpm)" class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-xs focus:ring-2 focus:ring-teal-500 outline-none">
+              <input type="text" id="svSat" oninput="onFormChange()" placeholder="SatO2 (%)" class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-xs focus:ring-2 focus:ring-teal-500 outline-none">
+              <input type="text" id="svTax" oninput="onFormChange()" placeholder="Tax (°C)" class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-xs focus:ring-2 focus:ring-teal-500 outline-none">
+              <input type="text" id="svDxt" oninput="onFormChange()" placeholder="HGT (mg/dL)" class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-xs focus:ring-2 focus:ring-teal-500 outline-none">
+            </div>
+          </div>
+
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+              <label for="evExam" class="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Exame Físico</label>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="toggleExamBuilder()" id="btnToggleExamBuilder" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer">Ocultar Opções</button>
+                <button type="button" onclick="clearExamField()" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 transition cursor-pointer">Limpar</button>
+                <button type="button" onclick="fillFullNormalExam()" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/70 dark:hover:bg-teal-900/70 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 transition cursor-pointer">+ Exame Normal Completo</button>
+              </div>
+            </div>
+
+            <div id="examBuilderPanel" class="mb-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/80 dark:bg-slate-800/40 space-y-2.5">
+              <div class="flex flex-wrap gap-1.5" id="examSystemTabs"></div>
+              <div class="flex flex-wrap gap-1.5" id="examSystemOptions"></div>
+              <p class="text-[10px] text-slate-500 dark:text-slate-400">Clique em uma opção para <strong>inserir ou substituir</strong> a linha do sistema selecionado no campo abaixo.</p>
+            </div>
+
+            <textarea id="evExam" rows="6" oninput="onFormChange()" placeholder="Achados do exame físico geral e segmentar..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm focus:ring-2 focus:ring-teal-500 outline-none transition"></textarea>
+          </div>
+
+          <div>
+            <label for="evConduta" class="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">Conduta & Orientações</label>
+            <textarea id="evConduta" rows="3" oninput="onFormChange()" placeholder="Exames solicitados, medicações realizadas no PS, destino (alta/observação/internação)..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm focus:ring-2 focus:ring-teal-500 outline-none transition"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm p-5">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <i class="ph-bold ph-file-text text-teal-600 dark:text-teal-400 text-lg"></i>
+            <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">Pré-visualização da Evolução (Pronta para PEP)</h3>
+          </div>
+          <span id="evCharCount" class="text-xs font-mono text-slate-400">0 caracteres</span>
+        </div>
+
+        <pre id="evPreviewBox" class="w-full min-h-[160px] max-h-[320px] overflow-y-auto p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs sm:text-sm font-mono whitespace-pre-wrap text-slate-800 dark:text-slate-200 leading-relaxed select-all"></pre>
+
+        <button type="button" onclick="copyTextFromElement('evPreviewBox', 'Evolução clínica copiada para a área de transferência!')" class="mt-4 w-full py-3.5 px-5 rounded-xl bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white font-bold text-sm sm:text-base shadow-lg shadow-teal-600/20 transition flex items-center justify-center gap-2.5 cursor-pointer">
+          <i class="ph-bold ph-copy text-xl"></i>
+          <span>Copiar Evolução Completa</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- COLUNA 2: PRESCRIÇÃO MÉDICA -->
+    <section id="col-prescricao" class="lg:col-span-6 space-y-5 hidden lg:block">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+        <div class="px-5 py-4 bg-gradient-to-r from-sky-700 to-teal-800 text-white flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center font-bold text-sm">2</span>
+            <div>
+              <h2 class="font-bold text-base leading-tight">Prescrição Médica & Receituário</h2>
+              <p class="text-xs text-sky-100/80">Adicione fármacos da biblioteca, calcule por peso ou personalize</p>
+            </div>
+          </div>
+
+          <div class="flex bg-black/20 p-1 rounded-xl text-xs font-semibold gap-1">
+            <button type="button" onclick="setRxMode('hospitalar')" id="btn-rx-hosp" class="px-3 py-1.5 rounded-lg bg-white text-teal-900 shadow-sm transition cursor-pointer">PS / Hospitalar</button>
+            <button type="button" onclick="setRxMode('alta')" id="btn-rx-alta" class="px-3 py-1.5 rounded-lg text-white/80 hover:text-white transition cursor-pointer">Receita de Alta</button>
+          </div>
+        </div>
+
+        <div class="p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80">
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="togglePediatricMode()" id="btn-pediatric-toggle"
+                class="px-3.5 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-2 cursor-pointer bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:border-indigo-400">
+                <i id="pediatricToggleIcon" class="ph-bold ph-baby text-base text-indigo-600 dark:text-indigo-400"></i>
+                <span>Paciente Pediátrico</span>
+                <span id="pediatricToggleStatus" class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">OFF</span>
+              </button>
+
+              <span id="pedsWeightPill" class="hidden text-xs font-semibold px-2.5 py-1.5 rounded-xl bg-indigo-100/90 dark:bg-indigo-950/80 text-indigo-900 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-800 items-center gap-1.5">
+                <i class="ph-bold ph-scales text-indigo-600 dark:text-indigo-400"></i>
+                <span id="pedsWeightPillText">Peso: -- kg</span>
+              </span>
+            </div>
+
+            <div id="altaOptionsBar" class="hidden flex-wrap items-center gap-2">
+              <span class="text-xs font-semibold text-sky-900 dark:text-sky-200 hidden sm:inline">Receituário:</span>
+              <button type="button" onclick="setReceitaTipo('simples')" id="btn-rec-simples" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white shadow-sm transition cursor-pointer">Simples</button>
+              <button type="button" onclick="setReceitaTipo('especial')" id="btn-rec-especial" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition cursor-pointer">Controle Especial (2 Vias)</button>
+            </div>
+          </div>
+
+          <div id="pedsMissingWeightAlert" class="hidden p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <i class="ph-bold ph-warning-circle text-base text-amber-600 dark:text-amber-400 shrink-0"></i>
+              <span>Modo <strong>Paciente Pediátrico</strong> ativo. Preencha o <strong>Peso (kg)</strong> no Atendimento PS para calcular automaticamente todas as doses.</span>
+            </div>
+            <button type="button" onclick="focusPatientWeight()" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold text-[11px] transition shrink-0 cursor-pointer">
+              Informar Peso
+            </button>
+          </div>
+
+          <div id="standardMedLibrarySection">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2.5">
+              <label id="medLibraryTitleLabel" class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                <i class="ph-bold ph-pill text-teal-600 dark:text-teal-400"></i>
+                <span>Biblioteca Rápida de Prescrição</span>
+              </label>
+              <div class="relative w-full sm:w-56">
+                <i class="ph ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                <input type="text" id="medSearchInput" oninput="renderMedLibrary()" placeholder="Filtrar medicação..." class="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-teal-500 outline-none">
+              </div>
+            </div>
+
+            <div id="medCategoryTabs" class="flex gap-1.5 overflow-x-auto pb-2"></div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[260px] overflow-y-auto pr-1" id="medLibraryGrid"></div>
+          </div>
+
+          <hr class="border-slate-100 dark:border-slate-800">
+
+          <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800">
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-2">Adicionar Item Personalizado</label>
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+              <input type="text" id="customMedName" placeholder="Fármaco / Cuidado (Ex: Ceftriaxona 1g)" class="sm:col-span-4 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs focus:ring-2 focus:ring-teal-500 outline-none">
+              <input type="text" id="customMedQty" placeholder="Qtd (Ex: 2 caixas, 30 cp, 1 fr)" class="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs focus:ring-2 focus:ring-teal-500 outline-none">
+              <input type="text" id="customMedDose" placeholder="Posologia / Diluição (Ex: + SF 0,9% 100ml EV em 30min)" class="sm:col-span-4 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs focus:ring-2 focus:ring-teal-500 outline-none">
+              <button type="button" onclick="addCustomMed()" class="sm:col-span-2 py-2 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition flex items-center justify-center gap-1 cursor-pointer">
+                <i class="ph-bold ph-plus"></i> Incluir
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <label class="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                Itens na Prescrição Atual (<span id="rxItemCountBadge">0</span>)
+              </label>
+              <div class="flex items-center gap-3">
+                <button type="button" id="btnRecalcAllPeds" onclick="recalculateAllPediatricItems(true)" class="hidden text-xs text-indigo-600 dark:text-indigo-400 hover:underline font-semibold items-center gap-1 cursor-pointer">
+                  <i class="ph-bold ph-arrows-clockwise"></i> Recalcular doses pelo peso
+                </button>
+                <button type="button" onclick="clearRxOnly()" class="text-xs text-rose-600 dark:text-rose-400 hover:underline font-medium cursor-pointer">Limpar lista</button>
+              </div>
+            </div>
+            <div id="activeRxList" class="space-y-2.5"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm p-5">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <i class="ph-bold ph-prescription text-sky-600 dark:text-sky-400 text-lg"></i>
+            <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">Pré-visualização da Prescrição (Pronta para PEP)</h3>
+          </div>
+          <span id="rxModeLabel" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300">
+            Prescrição Hospitalar / PS
+          </span>
+        </div>
+
+        <pre id="rxPreviewBox" class="w-full min-h-[160px] max-h-[320px] overflow-y-auto p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs sm:text-sm font-mono whitespace-pre-wrap text-slate-800 dark:text-slate-200 leading-relaxed select-all"></pre>
+
+        <div class="mt-4 flex flex-col sm:flex-row gap-3">
+          <button type="button" onclick="copyTextFromElement('rxPreviewBox', 'Prescrição médica copiada para a área de transferência!')" class="flex-1 py-3.5 px-5 rounded-xl bg-sky-600 hover:bg-sky-700 active:scale-[0.99] text-white font-bold text-sm sm:text-base shadow-lg shadow-sky-600/20 transition flex items-center justify-center gap-2.5 cursor-pointer">
+            <i class="ph-bold ph-copy text-xl"></i>
+            <span>Copiar Prescrição Numerada</span>
+          </button>
+
+          <button type="button" id="btnPrintAlta" onclick="printDischargeRx()" class="hidden py-3.5 px-5 rounded-xl bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white font-bold text-sm sm:text-base shadow-lg shadow-teal-600/20 transition items-center justify-center gap-2.5 cursor-pointer">
+            <i class="ph-bold ph-printer text-xl"></i>
+            <span>Imprimir Receita</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="printRxOnlyContainer" aria-hidden="true"></div>
+
+  <footer class="mt-auto border-t border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/60 py-4 px-4 sm:px-6">
+    <div class="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+      <div class="flex items-center gap-2 text-center sm:text-left">
+        <i class="ph-fill ph-shield-check text-teal-600 dark:text-teal-400 text-base shrink-0"></i>
+        <span>
+          <strong>Privacidade & LGPD/CFM:</strong> Base local no navegador; nenhum dado clínico é enviado a servidores externos.
+        </span>
+      </div>
+      <div class="text-center sm:text-right shrink-0">
+        Ferramenta de apoio à produtividade médica. Confira doses, diluições e alergias antes de validar no PEP.
+      </div>
+    </div>
+    <p class="max-w-[1600px] mx-auto mt-2 text-[11px] text-slate-400 text-center sm:text-left">Prontim v11.13 — ferramenta de apoio à decisão; não substitui o julgamento clínico. Confira doses e condutas antes de prescrever.</p>
+  </footer>
+
+
+  <!-- Modal de Modelo Personalizado de Receita (Normal / Controle Especial) -->
+  <div id="rxTemplateModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/65 backdrop-blur-sm p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="rxTemplateModalTitle">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-4xl w-full p-6 shadow-2xl my-auto">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
+        <div class="flex items-center gap-2.5">
+          <div class="p-2 bg-teal-100 dark:bg-teal-950 text-teal-700 dark:text-teal-300 rounded-xl">
+            <i class="ph-bold ph-printer text-xl"></i>
+          </div>
+          <div>
+            <h3 id="rxTemplateModalTitle" class="text-lg font-bold text-slate-900 dark:text-white">Modelo Personalizado de Receita</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Configure o cabeçalho, dados do médico e visualize os modelos Normal e Controle Especial (2 vias)</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeRxTemplateModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer" aria-label="Fechar">
+          <i class="ph-bold ph-x text-lg"></i>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 mt-4">
+        <div class="lg:col-span-5 space-y-3">
+          <div class="flex gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+            <button type="button" id="rxTplTabNormal" onclick="setRxTplPreviewType('simples')" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-sm cursor-pointer">Receita Normal</button>
+            <button type="button" id="rxTplTabEspecial" onclick="setRxTplPreviewType('especial')" class="flex-1 py-2 px-3 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 cursor-pointer">Controle Especial</button>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Instituição / Clínica / UBS</label>
+            <input type="text" id="rxTplClinic" oninput="updateRxTplPreview()" placeholder="Ex: UBS Central / Clínica Médica" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:ring-2 focus:ring-teal-500">
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Médico(a)</label>
+              <input type="text" id="rxTplDoctor" oninput="updateRxTplPreview()" placeholder="Dr(a). Nome Completo" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:ring-2 focus:ring-teal-500">
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">CRM / UF</label>
+              <input type="text" id="rxTplCrm" oninput="updateRxTplPreview()" placeholder="Ex: CRM-CE 00000" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:ring-2 focus:ring-teal-500">
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Endereço / Telefone</label>
+            <input type="text" id="rxTplAddress" oninput="updateRxTplPreview()" placeholder="Ex: Rua Principal, 123 - Sobral/CE" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:ring-2 focus:ring-teal-500">
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Paciente (para impressão)</label>
+            <input type="text" id="rxTplPatient" oninput="updateRxTplPreview()" placeholder="Nome completo do paciente" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:ring-2 focus:ring-teal-500">
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Data</label>
+              <input type="text" id="rxTplDate" oninput="updateRxTplPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:ring-2 focus:ring-teal-500">
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Logo / Carimbo (opcional)</label>
+              <input type="file" id="rxTplLogoInput" accept="image/*" onchange="handleRxLogoUpload(event)" class="w-full text-[11px] text-slate-500 file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100">
+            </div>
+          </div>
+
+        </div>
+
+        <div class="lg:col-span-7 flex flex-col">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Pré-visualização do Modelo</span>
+            <span id="rxTplModeBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300">Receita Normal</span>
+          </div>
+          <div id="rxTplPreviewFrame" class="flex-1 min-h-[380px] max-h-[480px] overflow-y-auto p-3 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800"></div>
+        </div>
+      </div>
+
+      <div class="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <button type="button" onclick="saveRxTemplatePrefs()" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition cursor-pointer">
+          Salvar Dados do Cabeçalho
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeRxTemplateModal()" class="px-4 py-2.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+            Cancelar
+          </button>
+          <button type="button" onclick="executePrintRxFromModal()" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-teal-600 hover:bg-teal-700 text-white shadow-md transition flex items-center gap-2 cursor-pointer">
+            <i class="ph-bold ph-printer"></i> Imprimir Agora
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/js/app.js" defer></script>
+</body>
+</html>

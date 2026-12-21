@@ -1,0 +1,12 @@
+{
+  "name": "prontim",
+  "version": "11.13.0",
+  "private": true,
+  "description": "Prontim — evolução e prescrição rápida (site estático)",
+  "scripts": {
+    "build:css": "tailwindcss -c tailwind.config.js -i assets/css/app.css -o assets/css/styles.css --minify",
+    "validate": "node scripts/validate.mjs",
+    "serve": "npx serve ."
+  },
+  "devDependencies": { "tailwindcss": "3.4.17" }
+}
