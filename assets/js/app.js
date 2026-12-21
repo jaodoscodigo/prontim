@@ -31,15 +31,37 @@
     };
 
     const DVA_CONFIG = {
-      nora64: { label: 'Noradrenalina 4 mg/4 mL — 16 mL + SG 5% 234 mL [64 mcg/mL]', conc: 64, unit: 'mcg/kg/min', ref: 'Faixa usual: 0,05 a 2,0 mcg/kg/min', perKg: true, factor: 60 },
-      nora80: { label: 'Noradrenalina Conc. 5 amp (20 mg) + SG 5% 230 mL [80 mcg/mL]', conc: 80, unit: 'mcg/kg/min', ref: 'Faixa usual: 0,05 a 2,0 mcg/kg/min', perKg: true, factor: 60 },
-      vaso: { label: 'Vasopressina 20 UI + SF 0,9% 99 mL [0,2 UI/mL]', conc: 0.2, unit: 'UI/min', ref: 'Faixa usual: 0,01 a 0,04 UI/min', perKg: false, factor: 60 },
-      dobuta: { label: 'Dobutamina 500 mg + SG 5% 210 mL [2.000 mcg/mL]', conc: 2000, unit: 'mcg/kg/min', ref: 'Faixa usual: 2,5 a 20 mcg/kg/min', perKg: true, factor: 60 },
-      ntg: { label: 'Nitroglicerina (Tridil) 50 mg + SG 5% 240 mL [200 mcg/mL]', conc: 200, unit: 'mcg/min', ref: 'Faixa usual: 5 a 200 mcg/min', perKg: false, factor: 60 },
-      nps: { label: 'Nitroprussiato (Nipride) 50 mg + SG 5% 250 mL [200 mcg/mL]', conc: 200, unit: 'mcg/kg/min', ref: 'Faixa usual: 0,25 a 10 mcg/kg/min', perKg: true, factor: 60 },
-      fenta: { label: 'Fentanil Puro 50 mL [50 mcg/mL]', conc: 50, unit: 'mcg/kg/h', ref: 'Faixa usual: 0,5 a 3 mcg/kg/h', perKg: true, factor: 1 },
-      mida: { label: 'Midazolam 150 mg + SF 0,9% 120 mL [1 mg/mL]', conc: 1, unit: 'mg/kg/h', ref: 'Faixa usual: 0,02 a 0,2 mg/kg/h', perKg: true, factor: 1 }
+      nora64: { grp: 'Vasoativos', short: 'Noradrenalina 16 mg/250 mL — 64 mcg/mL', label: 'Noradrenalina 4 amp (16 mg) + SG 5% 234 mL [64 mcg/mL]', conc: 64, unit: 'mcg/kg/min', ref: 'Faixa usual: 0,05 a 2,0 mcg/kg/min', perKg: true, factor: 60 },
+      nora80: { grp: 'Vasoativos', short: 'Noradrenalina 20 mg/250 mL — 80 mcg/mL', label: 'Noradrenalina 5 amp (20 mg) + SG 5% 230 mL [80 mcg/mL]', conc: 80, unit: 'mcg/kg/min', ref: 'Faixa usual: 0,05 a 2,0 mcg/kg/min', perKg: true, factor: 60 },
+      adre: { grp: 'Vasoativos', short: 'Adrenalina 10 mg/250 mL — 40 mcg/mL', label: 'Adrenalina 10 amp (10 mg) + SG 5% 240 mL [40 mcg/mL]', conc: 40, unit: 'mcg/kg/min', ref: 'Faixa usual: 0,05 a 1,0 mcg/kg/min', perKg: true, factor: 60 },
+      dopa: { grp: 'Vasoativos', short: 'Dopamina 250 mg/250 mL — 1.000 mcg/mL', label: 'Dopamina 5 amp (250 mg/50 mL) + SG 5% 200 mL [1.000 mcg/mL]', conc: 1000, unit: 'mcg/kg/min', ref: 'Faixa usual: 2 a 20 mcg/kg/min', perKg: true, factor: 60 },
+      vaso: { grp: 'Vasoativos', short: 'Vasopressina 20 UI/100 mL — 0,2 UI/mL', label: 'Vasopressina 20 UI + SF 0,9% 99 mL [0,2 UI/mL]', conc: 0.2, unit: 'UI/min', ref: 'Faixa usual: 0,01 a 0,04 UI/min', perKg: false, factor: 60 },
+      dobuta: { grp: 'Vasoativos', short: 'Dobutamina 500 mg/250 mL — 2.000 mcg/mL', label: 'Dobutamina 2 amp (500 mg/40 mL) + SG 5% 210 mL [2.000 mcg/mL]', conc: 2000, unit: 'mcg/kg/min', ref: 'Faixa usual: 2,5 a 20 mcg/kg/min', perKg: true, factor: 60 },
+      mil: { grp: 'Vasoativos', short: 'Milrinona 20 mg/100 mL — 200 mcg/mL', label: 'Milrinona 1 amp (20 mg/20 mL) + SG 5% 80 mL [200 mcg/mL]', conc: 200, unit: 'mcg/kg/min', ref: 'Faixa usual: 0,25 a 0,75 mcg/kg/min', perKg: true, factor: 60 },
+      ntg: { grp: 'Vasodilatadores / anti-hipertensivos', short: 'Nitroglicerina 50 mg/250 mL — 200 mcg/mL', label: 'Nitroglicerina (Tridil) 50 mg/10 mL + SG 5% 240 mL [200 mcg/mL]', conc: 200, unit: 'mcg/min', ref: 'Faixa usual: 5 a 200 mcg/min', perKg: false, factor: 60 },
+      nps: { grp: 'Vasodilatadores / anti-hipertensivos', short: 'Nitroprussiato 50 mg/250 mL — 200 mcg/mL', label: 'Nitroprussiato (Nipride) 50 mg + SG 5% 250 mL [200 mcg/mL] — proteger da luz', conc: 200, unit: 'mcg/kg/min', ref: 'Faixa usual: 0,25 a 10 mcg/kg/min', perKg: true, factor: 60 },
+      esmo: { grp: 'Vasodilatadores / anti-hipertensivos', short: 'Esmolol puro 10 mg/mL', label: 'Esmolol puro 100 mg/10 mL [10.000 mcg/mL]', conc: 10000, unit: 'mcg/kg/min', ref: 'Faixa usual: 50 a 300 mcg/kg/min', perKg: true, factor: 60 },
+      amio: { grp: 'Antiarrítmicos', short: 'Amiodarona 900 mg/250 mL — 3,6 mg/mL', label: 'Amiodarona 6 amp (900 mg/18 mL) + SG 5% 232 mL [3,6 mg/mL] — somente SG 5%', conc: 3.6, unit: 'mg/min', ref: 'Esquema: 1 mg/min por 6 h, depois 0,5 mg/min (900 mg/24 h)', perKg: false, factor: 60 },
+      fenta: { grp: 'Sedação / analgesia', short: 'Fentanil puro 50 mcg/mL', label: 'Fentanil puro 50 mL [50 mcg/mL]', conc: 50, unit: 'mcg/kg/h', ref: 'Faixa usual: 0,5 a 3 mcg/kg/h', perKg: true, factor: 1 },
+      mida: { grp: 'Sedação / analgesia', short: 'Midazolam 150 mg/150 mL — 1 mg/mL', label: 'Midazolam 150 mg (30 mL) + SF 0,9% 120 mL [1 mg/mL]', conc: 1, unit: 'mg/kg/h', ref: 'Faixa usual: 0,02 a 0,2 mg/kg/h', perKg: true, factor: 1 },
+      prop: { grp: 'Sedação / analgesia', short: 'Propofol 1% puro — 10 mg/mL', label: 'Propofol 1% puro [10 mg/mL]', conc: 10, unit: 'mg/kg/h', ref: 'Faixa usual: 0,3 a 4 mg/kg/h (5 a 65 mcg/kg/min)', perKg: true, factor: 1 },
+      dex: { grp: 'Sedação / analgesia', short: 'Dexmedetomidina 400 mcg/100 mL — 4 mcg/mL', label: 'Dexmedetomidina 2 amp (400 mcg) + SF 0,9% 96 mL [4 mcg/mL]', conc: 4, unit: 'mcg/kg/h', ref: 'Faixa usual: 0,2 a 1,4 mcg/kg/h', perKg: true, factor: 1 },
+      keta: { grp: 'Sedação / analgesia', short: 'Cetamina 500 mg/250 mL — 2 mg/mL', label: 'Cetamina 10 mL (500 mg) + SG 5% 240 mL [2 mg/mL]', conc: 2, unit: 'mg/kg/h', ref: 'Faixa usual: 0,1 a 0,5 mg/kg/h (analgesia); até 1–2 mg/kg/h (sedação)', perKg: true, factor: 1 },
+      morf: { grp: 'Sedação / analgesia', short: 'Morfina 100 mg/100 mL — 1 mg/mL', label: 'Morfina 10 amp (100 mg/10 mL) + SF 0,9% 90 mL [1 mg/mL]', conc: 1, unit: 'mg/h', ref: 'Faixa usual: 1 a 10 mg/h', perKg: false, factor: 1 },
+      cisa: { grp: 'Sedação / analgesia', short: 'Cisatracúrio 100 mg/100 mL — 1 mg/mL', label: 'Cisatracúrio 100 mg (50 mL de 2 mg/mL) + SF 0,9% 50 mL [1.000 mcg/mL]', conc: 1000, unit: 'mcg/kg/min', ref: 'Faixa usual: 0,5 a 3 mcg/kg/min', perKg: true, factor: 60 },
+      ins: { grp: 'Outros', short: 'Insulina regular 100 UI/100 mL — 1 UI/mL', label: 'Insulina regular 100 UI + SF 0,9% 100 mL [1 UI/mL]', conc: 1, unit: 'UI/kg/h', ref: 'Faixa usual (CAD/hiperglicemia): 0,05 a 0,14 UI/kg/h; ajustar por glicemia', perKg: true, factor: 1 },
+      hnf: { grp: 'Outros', short: 'Heparina 25.000 UI/250 mL — 100 UI/mL', label: 'Heparina não fracionada 25.000 UI (5 mL) + SG 5% 245 mL [100 UI/mL]', conc: 100, unit: 'UI/kg/h', ref: 'Faixa usual: 12 a 18 UI/kg/h (ajustar por TTPa/anti-Xa)', perKg: true, factor: 1 },
+      furo: { grp: 'Outros', short: 'Furosemida 200 mg/100 mL — 2 mg/mL', label: 'Furosemida 10 amp (200 mg/20 mL) + SF 0,9% 80 mL [2 mg/mL]', conc: 2, unit: 'mg/h', ref: 'Faixa usual: 5 a 40 mg/h', perKg: false, factor: 1 },
+      octr: { grp: 'Outros', short: 'Octreotida 600 mcg/100 mL — 6 mcg/mL', label: 'Octreotida 6 amp (600 mcg/6 mL) + SF 0,9% 94 mL [6 mcg/mL]', conc: 6, unit: 'mcg/h', ref: 'Faixa usual: 25 a 50 mcg/h', perKg: false, factor: 1 },
+      panto: { grp: 'Outros', short: 'Pantoprazol 80 mg/100 mL — 0,8 mg/mL', label: 'Pantoprazol 2 amp (80 mg) + SF 0,9% 100 mL [0,8 mg/mL]', conc: 0.8, unit: 'mg/h', ref: 'Esquema (HDA): 8 mg/h após bolus de 80 mg', perKg: false, factor: 1 }
     };
+
+    function populateDvaSelect() {
+      const sel = $('dvaDrug'); if (!sel) return;
+      const groups = {};
+      Object.entries(DVA_CONFIG).forEach(([k, c]) => { (groups[c.grp] = groups[c.grp] || []).push(`<option value="${k}">${c.short}</option>`); });
+      sel.innerHTML = Object.entries(groups).map(([g, o]) => `<optgroup label="${g}">${o.join('')}</optgroup>`).join('');
+    }
 
 
     function parseNumericRange(str) {
@@ -1020,6 +1042,7 @@
       renderActivePathologyUI();
       renderPediatricModeUI();
       initExamBuilder();
+      populateDvaSelect();
       renderMedCategories();
       renderMedLibrary();
       renderRxList();
